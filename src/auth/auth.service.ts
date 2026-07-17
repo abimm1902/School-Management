@@ -9,6 +9,9 @@ import { SignupAdminDto } from "./dto/signup-admin.dto";
 import { LoginAdminDto } from "./dto/login-admin.dto";
 import { VerifyOtpDto } from "./dto/verify-otp.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
+import { AuthRepository } from "./auth.repository";
+import { JwtService } from "@nestjs/jwt";
+ 
 
 const DOC_PREFIX = "admin::";
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -16,12 +19,11 @@ const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject(COUCHBASE_CONNECTION)
-    private readonly couchbase: CouchbaseConnection
-  ) {}
+    private readonly authRepository: AuthRepository,
+    private readonly jwtService:JwtService,  ) {}
 
   async signup(dto: SignupAdminDto): Promise<{ message: string }> {
-    const existing = await this.findByUseremail(dto.email);
+    const existing = await this.authRepository.findByEmail(dto.email);
     if (existing) {
       throw new BadRequestException("Email already registered");
     }
@@ -39,8 +41,7 @@ export class AuthService {
       otp,
       expiresAt: Date.now() + OTP_TTL_MS,
     });
-    console.log("Pending Admin:", savePendingAdmin);
-
+  
     await sendOtpEmail(dto.email, otp);
 
     return { message: "OTP sent to your email. Please verify to complete signup." };
@@ -63,8 +64,6 @@ export class AuthService {
     if (pending.otp !== Number(dto.otp)) {
       throw new BadRequestException("Invalid OTP");
     }
-
-
     const id = uuidv4();
     const docId = DOC_PREFIX + id;
     const newAdmin: Admin = {
@@ -76,7 +75,7 @@ export class AuthService {
       passwordHash: pending.passwordHash,
     };
 
-    await this.couchbase.collection.insert(docId, newAdmin);
+    await this.authRepository.create(newAdmin);
     deletePendingAdmin(dto.email);
   
     return {
@@ -87,7 +86,7 @@ export class AuthService {
 
   // LOGIN - verify password using bcrypt.compare 
   async login(dto: LoginAdminDto) {
-    const admin = await this.findByUseremail(dto.email);
+    const admin = await this.authRepository.findByEmail(dto.email);
     if (!admin) {
       throw new UnauthorizedException("Invalid email or password");
     }
@@ -96,15 +95,19 @@ export class AuthService {
     if (!passwordMatches) {
       throw new UnauthorizedException("Invalid email or password");
     }
+    const payload = { sub: admin.id, email: admin.email, role: admin.username };
+    const accessToken = await this.jwtService.signAsync(payload);
 
     return {
       message: "Login successful",
+      accessToken,
+      tokenType: "Bearer",
       admin: { id: admin.id, name: admin.name, username: admin.username, email: admin.email },
     };
   }
   
 async changePassword(dto: ChangePasswordDto): Promise<{ message: string }> {
-    const admin = await this.findByUseremail(dto.email);
+    const admin = await this.authRepository.findByEmail(dto.email);
     if (!admin) {
       throw new UnauthorizedException("Invalid email or password");
     }
@@ -119,30 +122,17 @@ async changePassword(dto: ChangePasswordDto): Promise<{ message: string }> {
 
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException("New password and confirm password do not match");
-    }
+    } 
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
-    const docId = DOC_PREFIX + admin.id;
+  
     const updatedAdmin: Admin = { ...admin, passwordHash: newPasswordHash };
 
-    await this.couchbase.collection.replace(docId, updatedAdmin);
+    await this.authRepository.update(updatedAdmin);
 
     return { message: "Password changed successfully" };
   }
 
-
-
-
-
-  ///Helper - find an admin document by email via N1QL */
-  private async findByUseremail(email: string): Promise<Admin | null> {
-    const query = `SELECT a.* FROM \`${couchbaseBucketName}\` a WHERE META(a).id LIKE '${DOC_PREFIX}%' AND a.email = $email LIMIT 1`;
-    const result = await this.couchbase.cluster.query(query, {
-      parameters: { email },
-    });
-    const rows = result.rows as Admin[];
-    return rows.length > 0 ? rows[0] : null;
-  }
 }
 
 

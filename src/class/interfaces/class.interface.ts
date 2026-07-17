@@ -3,4 +3,5 @@ export interface Class {
   className: string;
   section: string;
   teacherName: string;
+  // totalstudent:string;
 }

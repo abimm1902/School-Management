@@ -1,6 +1,24 @@
+import { IsNotEmpty, IsNumber, IsString, MinLength } from "class-validator";
+
+
 export class CreateTeacherDto {
-  name: string;
-  subject: string;
-  email: string;
-  phone: string;
+
+  @IsString()
+  name!: string;
+  
+  @IsString()
+  subject!: string;
+  
+  @IsString()
+  email!: string;
+
+  @IsNotEmpty()
+  password!:string;
+  
+  @IsNumber()
+  @MinLength(10)
+  phone!: number;
+
+  @IsString()
+  username!:string
 }

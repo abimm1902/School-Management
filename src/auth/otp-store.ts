@@ -6,6 +6,7 @@ export interface PendingAdmin {
   passwordHash: string;
   otp: number;
   expiresAt: number; // epoch ms
+  phone?:number;
 }
 
 const pendingSignups = new Map<string, PendingAdmin>();

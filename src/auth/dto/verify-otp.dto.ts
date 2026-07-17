@@ -1,8 +1,13 @@
-import { IsNumber } from "class-validator";
+import { IsEmail, IsNumber, IsString } from "class-validator";
 
 export class VerifyOtpDto {
+  @IsEmail()
   email!: string;
+
+  @IsString()
   username!: string;
+
+
   @IsNumber()
   otp!: number;
 }
