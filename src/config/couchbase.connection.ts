@@ -1,9 +1,9 @@
 import { Provider } from "@nestjs/common";
 import { connect, Cluster, Collection } from "couchbase";
 
-const COUCHBASE_CONNECTION_STRING = process.env.COUCHBASE_CONNECTION_STRING || "couchbases://cb.wm1mjtm7kzziiz.cloud.couchbase.com";
-const COUCHBASE_USERNAME = process.env.COUCHBASE_USERNAME || "Abinaya";
-const COUCHBASE_PASSWORD = process.env.COUCHBASE_PASSWORD || "ruthiksha@M11";
+const COUCHBASE_CONNECTION_STRING = process.env.COUCHBASE_CONNECTION_STRING!;
+const COUCHBASE_USERNAME = process.env.COUCHBASE_USERNAME!;
+const COUCHBASE_PASSWORD = process.env.COUCHBASE_PASSWORD!;
 const COUCHBASE_BUCKET_NAME = process.env.COUCHBASE_BUCKET_NAME || "School_db";
 const COUCHBASE_SCOPE_NAME = "_default";
 const COUCHBASE_COLLECTION_NAME = "_default";
